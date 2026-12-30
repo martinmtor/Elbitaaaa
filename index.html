@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#050d17" />
+  <title>Para ti Elbita</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: radial-gradient(circle at 50% 45%, #0c2238 0%, #050d17 72%, #03070d 100%);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      color: #dff1ff;
+    }
+
+    #scene {
+      position: fixed;
+      inset: 0;
+      touch-action: none;
+    }
+
+    .hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding:
+        calc(14px + env(safe-area-inset-top))
+        14px
+        calc(20px + env(safe-area-inset-bottom));
+      z-index: 10;
+    }
+
+    .top-bar {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-wrap: nowrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .audio-pill {
+      display: inline-flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px 5px 5px;
+      border-radius: 999px;
+      background: rgba(12, 34, 56, 0.84);
+      border: 1px solid rgba(130, 206, 255, 0.35);
+      backdrop-filter: blur(10px);
+      font-size: 0.76rem;
+      max-width: 100%;
+      flex-shrink: 1;
+      min-width: 0;
+    }
+
+    .track-label {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 135px;
+    }
+
+    .audio-pill button {
+      border: none;
+      border-radius: 999px;
+      padding: 7px 11px;
+      min-height: 34px;
+      background: #7cc4ff;
+      color: #051626;
+      font-weight: 700;
+      font-size: 0.76rem;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .vol-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .vol-btn {
+      width: 28px;
+      min-width: 28px;
+      height: 28px;
+      min-height: 28px !important;
+      padding: 0 !important;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(124, 196, 255, 0.22) !important;
+      color: #dff3ff !important;
+      border: 1px solid rgba(130, 206, 255, 0.35) !important;
+      font-size: 0.9rem !important;
+    }
+
+    #volumeSlider {
+      width: 66px;
+      accent-color: #7cc4ff;
+      cursor: pointer;
+    }
+
+    .vol-pct {
+      min-width: 32px;
+      text-align: right;
+      font-size: 0.72rem;
+      color: #bce3ff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .nav-group {
+      display: inline-flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .nav-link {
+      text-decoration: none;
+      color: #051626;
+      background: #8fd0ff;
+      font-weight: 700;
+      font-size: 0.8rem;
+      padding: 8px 13px;
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      box-shadow: 0 0 20px rgba(124, 196, 255, 0.4);
+      white-space: nowrap;
+    }
+
+    .nav-link.ghost {
+      color: #dff3ff;
+      background: rgba(12, 34, 56, 0.84);
+      border: 1px solid rgba(130, 206, 255, 0.35);
+      box-shadow: none;
+    }
+
+    .bottom-label {
+      text-align: center;
+      text-shadow: 0 0 22px rgba(124, 196, 255, 0.55);
+      padding-bottom: 4px;
+    }
+
+    .title {
+      font-size: clamp(1.35rem, 6vw, 2.1rem);
+      letter-spacing: 0.32em;
+      font-weight: 600;
+      color: #bce3ff;
+      padding-left: 0.32em;
+    }
+
+    .hint {
+      margin-top: 6px;
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      color: rgba(188, 227, 255, 0.72);
+    }
+
+    @media (max-width: 540px) {
+      .track-label { display: none; }
+      #volumeSlider { width: 52px; }
+      .nav-link { padding: 8px 10px; font-size: 0.76rem; }
+    }
+  </style>
+</head>
+<body>
+  <div id="scene"></div>
+
+  <div class="hud">
+    <div class="top-bar">
+      <div class="audio-pill">
+        <button id="musicBtn" type="button">▶ Música</button>
+        <span class="track-label">Jay Wheeler - Aiunii</span>
+        <div class="vol-controls" aria-label="Control de volumen">
+          <button id="volDown" class="vol-btn" type="button" aria-label="Bajar volumen">−</button>
+          <input id="volumeSlider" type="range" min="0" max="100" value="10" aria-label="Volumen" />
+          <button id="volUp" class="vol-btn" type="button" aria-label="Subir volumen">+</button>
+          <span id="volPct" class="vol-pct">10%</span>
+        </div>
+      </div>
+
+      <nav class="nav-group" aria-label="Navegación">
+        <a id="photosLink" class="nav-link ghost" href="fotos.html">Fotos</a>
+        <a id="letterLink" class="nav-link" href="carta.html">Leer carta →</a>
+      </nav>
+    </div>
+
+    <div class="bottom-label">
+      <div class="title">ELBITA🩵</div>
+      <div class="hint">1 dedo: girar • 2 dedos: zoom • Toca «Leer carta»</div>
+    </div>
+  </div>
+
+  <audio id="bgAudio" loop preload="auto">
+    <source src="aiunii.mp3" type="audio/mpeg" />
+  </audio>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const isMobile = window.matchMedia('(max-width: 768px)').matches;
+    const container = document.getElementById('scene');
+    const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, alpha: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.75 : 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 100);
+
+    function fitCamera() {
+      const aspect = window.innerWidth / window.innerHeight;
+      camera.aspect = aspect;
+      camera.position.set(0, 0.35, aspect < 0.75 ? 9.4 : 7.2);
+      camera.updateProjectionMatrix();
+    }
+    fitCamera();
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.enablePan = false;
+    controls.rotateSpeed = isMobile ? 0.75 : 1;
+    controls.minDistance = 4.2;
+    controls.maxDistance = 13.5;
+
+    // Estrellas
+    const starCount = isMobile ? 700 : 1300;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const r = 11 + Math.random() * 22;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      starPos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+      starPos[i * 3 + 2] = r * Math.cos(phi);
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const stars = new THREE.Points(
+      starGeo,
+      new THREE.PointsMaterial({ color: 0xa8dcff, size: isMobile ? 0.09 : 0.07, transparent: true, opacity: 0.78 })
+    );
+    scene.add(stars);
+
+    // Corazón 3D azul clarito
+    const heartGroup = new THREE.Group();
+    const layers = isMobile ? 30 : 44;
+    const segments = isMobile ? 80 : 116;
+
+    for (let l = 0; l < layers; l++) {
+      const tLayer = l / (layers - 1);
+      const zOffset = (tLayer - 0.5) * 1.35;
+      const scale = Math.sin(tLayer * Math.PI) * 0.88 + 0.14;
+      const pts = [];
+
+      for (let i = 0; i <= segments; i++) {
+        const a = (i / segments) * Math.PI * 2;
+        const x = 16 * Math.pow(Math.sin(a), 3) * 0.088 * scale;
+        const y = (
+          13 * Math.cos(a) -
+          5 * Math.cos(2 * a) -
+          2 * Math.cos(3 * a) -
+          Math.cos(4 * a)
+        ) * 0.088 * scale;
+        pts.push(new THREE.Vector3(x, y + 0.25, zOffset));
+      }
+
+      const geo = new THREE.BufferGeometry().setFromPoints(pts);
+      const color = new THREE.Color().setHSL(0.56 + tLayer * 0.03, 0.92, 0.62 + Math.sin(tLayer * Math.PI) * 0.18);
+      const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.58 });
+      heartGroup.add(new THREE.Line(geo, mat));
+    }
+
+    const pCount = isMobile ? 1050 : 2100;
+    const pPos = new Float32Array(pCount * 3);
+    for (let i = 0; i < pCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 0.85 + Math.random() * 0.22;
+      const z = (Math.random() - 0.5) * 1.5;
+      const s = Math.max(0.15, 1 - Math.abs(z) * 0.75) * r;
+      pPos[i * 3] = 16 * Math.pow(Math.sin(a), 3) * 0.088 * s;
+      pPos[i * 3 + 1] = (
+        13 * Math.cos(a) -
+        5 * Math.cos(2 * a) -
+        2 * Math.cos(3 * a) -
+        Math.cos(4 * a)
+      ) * 0.088 * s + 0.25;
+      pPos[i * 3 + 2] = z;
+    }
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    heartGroup.add(new THREE.Points(
+      pGeo,
+      new THREE.PointsMaterial({ color: 0xcbeaff, size: isMobile ? 0.045 : 0.032, transparent: true, opacity: 0.78 })
+    ));
+
+    scene.add(heartGroup);
+
+    // Palabras amorosas en órbita alrededor del corazón
+    const words = [
+      'Te amoooo🩵🩵', 'Mi niña guapa', 'Te quiero mucho🩵🩵', 'Mi lugar fav',
+      'Cariño', 'Mi cielo', 'Infinito', 'Tu risa',
+      'Mi paz'
+    ];
+
+    function makeWordTexture(text) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.font = '600 54px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(124, 196, 255, 0.9)';
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = '#dff3ff';
+      ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    const orbitWords = [];
+    const orbits = [
+      { radiusX: 2.85, radiusZ: 2.35, tiltX: 0.28, tiltZ: -0.14, speed: 0.34, yBase: 0.25, count: 6 },
+      { radiusX: 3.35, radiusZ: 2.85, tiltX: -0.35, tiltZ: 0.22, speed: -0.25, yBase: 0.35, count: 6 }
+    ];
+
+    let wordIndex = 0;
+    orbits.forEach((orbit, oIdx) => {
+      const pivot = new THREE.Group();
+      pivot.rotation.set(orbit.tiltX, 0, orbit.tiltZ);
+      pivot.position.y = orbit.yBase;
+
+      const ringPts = [];
+      for (let i = 0; i <= 96; i++) {
+        const a = (i / 96) * Math.PI * 2;
+        ringPts.push(new THREE.Vector3(Math.cos(a) * orbit.radiusX, 0, Math.sin(a) * orbit.radiusZ));
+      }
+      const ringGeo = new THREE.BufferGeometry().setFromPoints(ringPts);
+      pivot.add(new THREE.Line(
+        ringGeo,
+        new THREE.LineBasicMaterial({ color: 0x7cc4ff, transparent: true, opacity: 0.16 })
+      ));
+
+      for (let i = 0; i < orbit.count; i++) {
+        const word = words[wordIndex % words.length];
+        wordIndex++;
+        const mat = new THREE.SpriteMaterial({
+          map: makeWordTexture(word),
+          transparent: true,
+          opacity: 0.92,
+          depthWrite: false
+        });
+        const sprite = new THREE.Sprite(mat);
+        const scaleW = isMobile ? 1.55 : 1.75;
+        sprite.scale.set(scaleW, scaleW * 0.26, 1);
+
+        const baseAngle = (i / orbit.count) * Math.PI * 2 + oIdx * 0.4;
+        pivot.add(sprite);
+        orbitWords.push({ sprite, orbit, baseAngle });
+      }
+
+      scene.add(pivot);
+    });
+
+    // Audio persistente entre index.html, carta.html y fotos.html
+    const STORAGE_KEY = 'elbita_audio_state_v1';
+    const audio = document.getElementById('bgAudio');
+    const btn = document.getElementById('musicBtn');
+    const volSlider = document.getElementById('volumeSlider');
+    const volDown = document.getElementById('volDown');
+    const volUp = document.getElementById('volUp');
+    const volPct = document.getElementById('volPct');
+    const letterLink = document.getElementById('letterLink');
+    const photosLink = document.getElementById('photosLink');
+
+    const INITIAL_VOLUME = 0.10;
+    let targetVolume = INITIAL_VOLUME;
+    let playing = false;
+    let fadeTimer = null;
+    let pendingTime = 0;
+    let shouldResume = false;
+
+    function readState() {
+      try {
+        return JSON.parse(sessionStorage.getItem(STORAGE_KEY) || 'null');
+      } catch {
+        return null;
+      }
+    }
+
+    function saveState(forcePlaying = null) {
+      try {
+        const isPlaying = forcePlaying !== null ? forcePlaying : (!audio.paused && playing);
+        const currentTime = audio.currentTime || pendingTime || 0;
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
+          playing: isPlaying,
+          time: currentTime,
+          volume: targetVolume,
+          updatedAt: Date.now()
+        }));
+      } catch {}
+    }
+
+    function setVolumePercent(pct, smooth = false) {
+      const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+      targetVolume = clamped / 100;
+      volSlider.value = String(clamped);
+      volPct.textContent = `${clamped}%`;
+
+      if (!playing) {
+        audio.volume = targetVolume;
+        saveState(false);
+        return;
+      }
+
+      if (!smooth) {
+        clearInterval(fadeTimer);
+        audio.volume = targetVolume;
+        saveState(true);
+        return;
+      }
+
+      clearInterval(fadeTimer);
+      const start = audio.volume;
+      const diff = targetVolume - start;
+      const steps = 24;
+      const stepTime = 1200 / steps;
+      let current = 0;
+
+      fadeTimer = setInterval(() => {
+        current++;
+        const progress = Math.min(current / steps, 1);
+        audio.volume = Math.max(0, Math.min(1, start + diff * progress));
+        if (progress >= 1) clearInterval(fadeTimer);
+      }, stepTime);
+      saveState(true);
+    }
+
+    const saved = readState();
+    if (saved) {
+      if (typeof saved.volume === 'number') {
+        targetVolume = Math.max(0, Math.min(1, saved.volume));
+        const pct = Math.round(targetVolume * 100);
+        volSlider.value = String(pct);
+        volPct.textContent = `${pct}%`;
+        audio.volume = targetVolume;
+      }
+      if (typeof saved.time === 'number' && saved.time > 0) {
+        const elapsed = saved.playing && typeof saved.updatedAt === 'number'
+          ? Math.max(0, (Date.now() - saved.updatedAt) / 1000)
+          : 0;
+        pendingTime = saved.time + elapsed;
+      }
+      shouldResume = Boolean(saved.playing);
+    } else {
+      audio.volume = INITIAL_VOLUME;
+    }
+
+    function applySavedTimeAndResume() {
+      if (pendingTime > 0 && audio.duration) {
+        audio.currentTime = pendingTime % audio.duration;
+        pendingTime = 0;
+      }
+      if (shouldResume) {
+        shouldResume = false;
+        audio.play().then(() => {
+          playing = true;
+          btn.textContent = '❚❚ Pausar';
+          saveState(true);
+        }).catch(() => {
+          playing = false;
+          btn.textContent = '▶ Música';
+        });
+      }
+    }
+
+    audio.addEventListener('loadedmetadata', applySavedTimeAndResume, { once: true });
+    if (audio.readyState >= 1) applySavedTimeAndResume();
+
+    volSlider.addEventListener('input', () => {
+      setVolumePercent(Number(volSlider.value), false);
+    });
+
+    volDown.addEventListener('click', () => {
+      setVolumePercent(Number(volSlider.value) - 10, false);
+    });
+
+    volUp.addEventListener('click', () => {
+      setVolumePercent(Number(volSlider.value) + 10, false);
+    });
+
+    btn.addEventListener('click', async () => {
+      try {
+        if (!playing) {
+          audio.volume = Math.min(0.03, targetVolume);
+          await audio.play();
+          playing = true;
+          btn.textContent = '❚❚ Pausar';
+          setVolumePercent(targetVolume * 100, true);
+        } else {
+          playing = false;
+          btn.textContent = '▶ Música';
+          saveState(false);
+          clearInterval(fadeTimer);
+          const start = audio.volume;
+          let step = 0;
+          fadeTimer = setInterval(() => {
+            step++;
+            audio.volume = Math.max(0, start * (1 - step / 8));
+            if (step >= 8) {
+              clearInterval(fadeTimer);
+              audio.pause();
+              audio.volume = targetVolume;
+            }
+          }, 45);
+        }
+      } catch {
+        btn.textContent = 'Falta .mp3';
+      }
+    });
+
+    audio.addEventListener('timeupdate', () => {
+      if (playing && !audio.paused) saveState(true);
+    });
+    window.addEventListener('pagehide', () => saveState(playing && !audio.paused));
+    letterLink.addEventListener('click', () => saveState(playing && !audio.paused));
+    photosLink.addEventListener('click', () => saveState(playing && !audio.paused));
+
+    window.addEventListener('resize', () => {
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      fitCamera();
+    });
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      heartGroup.scale.setScalar(1 + Math.sin(t * 3.1) * 0.035);
+      heartGroup.rotation.y = Math.sin(t * 0.45) * 0.55;
+      stars.rotation.y = t * 0.015;
+
+      for (const item of orbitWords) {
+        const angle = item.baseAngle + t * item.orbit.speed;
+        item.sprite.position.set(
+          Math.cos(angle) * item.orbit.radiusX,
+          Math.sin(angle * 2 + item.baseAngle) * 0.14,
+          Math.sin(angle) * item.orbit.radiusZ
+        );
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>

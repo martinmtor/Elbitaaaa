@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#050d17" />
+  <title>Nuestras fotos</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: radial-gradient(circle at 50% 45%, #0c2238 0%, #050d17 72%, #03070d 100%);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      color: #dff1ff;
+    }
+
+    #scene {
+      position: fixed;
+      inset: 0;
+      touch-action: none;
+    }
+
+    .hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding:
+        calc(14px + env(safe-area-inset-top))
+        14px
+        calc(20px + env(safe-area-inset-bottom));
+      z-index: 10;
+    }
+
+    .top-bar {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-wrap: nowrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .audio-pill {
+      display: inline-flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px 5px 5px;
+      border-radius: 999px;
+      background: rgba(12, 34, 56, 0.84);
+      border: 1px solid rgba(130, 206, 255, 0.35);
+      backdrop-filter: blur(10px);
+      font-size: 0.76rem;
+      max-width: 100%;
+      flex-shrink: 1;
+      min-width: 0;
+    }
+
+    .track-label {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 135px;
+    }
+
+    .audio-pill button {
+      border: none;
+      border-radius: 999px;
+      padding: 7px 11px;
+      min-height: 34px;
+      background: #7cc4ff;
+      color: #051626;
+      font-weight: 700;
+      font-size: 0.76rem;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .vol-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .vol-btn {
+      width: 28px;
+      min-width: 28px;
+      height: 28px;
+      min-height: 28px !important;
+      padding: 0 !important;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(124, 196, 255, 0.22) !important;
+      color: #dff3ff !important;
+      border: 1px solid rgba(130, 206, 255, 0.35) !important;
+      font-size: 0.9rem !important;
+    }
+
+    #volumeSlider {
+      width: 66px;
+      accent-color: #7cc4ff;
+      cursor: pointer;
+    }
+
+    .vol-pct {
+      min-width: 32px;
+      text-align: right;
+      font-size: 0.72rem;
+      color: #bce3ff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .nav-group {
+      display: inline-flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .nav-link {
+      text-decoration: none;
+      color: #051626;
+      background: #8fd0ff;
+      font-weight: 700;
+      font-size: 0.8rem;
+      padding: 8px 13px;
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      box-shadow: 0 0 20px rgba(124, 196, 255, 0.4);
+      white-space: nowrap;
+    }
+
+    .nav-link.ghost {
+      color: #dff3ff;
+      background: rgba(12, 34, 56, 0.84);
+      border: 1px solid rgba(130, 206, 255, 0.35);
+      box-shadow: none;
+    }
+
+    .bottom-label {
+      text-align: center;
+      text-shadow: 0 0 22px rgba(124, 196, 255, 0.55);
+      padding-bottom: 4px;
+    }
+
+    .title {
+      font-size: clamp(1.25rem, 5.5vw, 1.95rem);
+      letter-spacing: 0.28em;
+      font-weight: 600;
+      color: #bce3ff;
+      padding-left: 0.28em;
+    }
+
+    .hint {
+      margin-top: 6px;
+      font-size: 0.72rem;
+      letter-spacing: 0.06em;
+      color: rgba(188, 227, 255, 0.75);
+    }
+
+    @media (max-width: 540px) {
+      .track-label { display: none; }
+      #volumeSlider { width: 52px; }
+      .nav-link { padding: 8px 10px; font-size: 0.76rem; }
+    }
+
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(3, 9, 18, 0.82);
+      backdrop-filter: blur(10px);
+    }
+
+    .lightbox.open { display: flex; }
+
+    .lightbox-card {
+      width: 100%;
+      max-width: 420px;
+      background: rgba(12, 31, 52, 0.96);
+      border: 1px solid rgba(143, 208, 255, 0.38);
+      border-radius: 22px;
+      padding: 14px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      text-align: center;
+    }
+
+    .lightbox-card img {
+      width: 100%;
+      max-height: 62dvh;
+      object-fit: cover;
+      border-radius: 16px;
+      display: block;
+    }
+
+    .lightbox-caption {
+      margin-top: 12px;
+      font-size: 0.95rem;
+      color: #dff3ff;
+    }
+
+    .lightbox-close {
+      margin-top: 12px;
+      width: 100%;
+      min-height: 42px;
+      border: none;
+      border-radius: 999px;
+      background: #8fd0ff;
+      color: #051626;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="scene"></div>
+
+  <div class="hud">
+    <div class="top-bar">
+      <div class="audio-pill">
+        <button id="musicBtn" type="button">▶ Música</button>
+        <span class="track-label">Jay Wheeler - Aiunii</span>
+        <div class="vol-controls" aria-label="Control de volumen">
+          <button id="volDown" class="vol-btn" type="button" aria-label="Bajar volumen">−</button>
+          <input id="volumeSlider" type="range" min="0" max="100" value="10" aria-label="Volumen" />
+          <button id="volUp" class="vol-btn" type="button" aria-label="Subir volumen">+</button>
+          <span id="volPct" class="vol-pct">10%</span>
+        </div>
+      </div>
+
+      <nav class="nav-group" aria-label="Navegación">
+        <a id="homeLink" class="nav-link ghost" href="index.html">Corazón</a>
+        <a id="letterLink" class="nav-link" href="carta.html">Carta →</a>
+      </nav>
+    </div>
+
+    <div class="bottom-label">
+      <div class="title">RECUERDOS</div>
+      <div class="hint">Arrastra para girar • Toca una foto para ampliar</div>
+    </div>
+  </div>
+
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Vista ampliada">
+    <div class="lightbox-card">
+      <img id="lbImg" src="" alt="" />
+      <p id="lbCaption" class="lightbox-caption"></p>
+      <button id="lbClose" class="lightbox-close" type="button">Cerrar</button>
+    </div>
+  </div>
+
+  <audio id="bgAudio" loop preload="auto">
+    <source src="aiunii.mp3" type="audio/mpeg" />
+  </audio>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const PHOTOS = [
+      { src: 'fotos/foto1.jpg', caption: 'Nuestro primer plan 🩵' },
+      { src: 'fotos/foto2.jpg', caption: 'Tu risa favorita' },
+      { src: 'fotos/foto3.jpg', caption: 'Nuestra primera fotito' },
+      { src: 'fotos/foto4.jpg', caption: 'Mi lugar seguro' },
+      { src: 'fotos/foto5.jpg', caption: 'Siempre tú' },
+      { src: 'fotos/foto6.jpg', caption: 'Infinito' }
+    ];
+
+    const isMobile = window.matchMedia('(max-width: 768px)').matches;
+    const container = document.getElementById('scene');
+    const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, alpha: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.75 : 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 100);
+
+    function fitCamera() {
+      const aspect = window.innerWidth / window.innerHeight;
+      camera.aspect = aspect;
+      camera.position.set(0, 0.45, aspect < 0.75 ? 10.6 : 8.2);
+      camera.updateProjectionMatrix();
+    }
+    fitCamera();
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.enablePan = false;
+    controls.rotateSpeed = isMobile ? 0.75 : 1;
+    controls.minDistance = 4.6;
+    controls.maxDistance = 14.5;
+
+    const starCount = isMobile ? 650 : 1200;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const r = 11 + Math.random() * 22;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      starPos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+      starPos[i * 3 + 2] = r * Math.cos(phi);
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const stars = new THREE.Points(
+      starGeo,
+      new THREE.PointsMaterial({ color: 0xa8dcff, size: isMobile ? 0.09 : 0.07, transparent: true, opacity: 0.78 })
+    );
+    scene.add(stars);
+
+    const heartGroup = new THREE.Group();
+    const layers = isMobile ? 22 : 34;
+    const segments = isMobile ? 64 : 96;
+    const hScale = 0.068;
+
+    for (let l = 0; l < layers; l++) {
+      const tLayer = l / (layers - 1);
+      const zOffset = (tLayer - 0.5) * 1.05;
+      const scale = Math.sin(tLayer * Math.PI) * 0.88 + 0.14;
+      const pts = [];
+
+      for (let i = 0; i <= segments; i++) {
+        const a = (i / segments) * Math.PI * 2;
+        const x = 16 * Math.pow(Math.sin(a), 3) * hScale * scale;
+        const y = (
+          13 * Math.cos(a) -
+          5 * Math.cos(2 * a) -
+          2 * Math.cos(3 * a) -
+          Math.cos(4 * a)
+        ) * hScale * scale;
+        pts.push(new THREE.Vector3(x, y + 0.18, zOffset));
+      }
+
+      const geo = new THREE.BufferGeometry().setFromPoints(pts);
+      const color = new THREE.Color().setHSL(0.56 + tLayer * 0.03, 0.92, 0.62 + Math.sin(tLayer * Math.PI) * 0.18);
+      heartGroup.add(new THREE.Line(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.52 })));
+    }
+    scene.add(heartGroup);
+
+    function makeFallbackTexture(label) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 600;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#e9f5ff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const grad = ctx.createLinearGradient(0, 0, 512, 460);
+      grad.addColorStop(0, '#17426b');
+      grad.addColorStop(1, '#081a2d');
+      ctx.fillStyle = grad;
+      ctx.fillRect(28, 28, 456, 420);
+      ctx.fillStyle = '#bce3ff';
+      ctx.font = '600 34px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Añade tu foto', 256, 225);
+      ctx.font = '500 26px system-ui, sans-serif';
+      ctx.fillStyle = '#12314d';
+      ctx.fillText(label, 256, 525);
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    const loader = new THREE.TextureLoader();
+    const orbitPivot = new THREE.Group();
+    orbitPivot.rotation.set(0.18, 0, -0.06);
+    scene.add(orbitPivot);
+
+    const radiusX = isMobile ? 3.55 : 4.25;
+    const radiusZ = isMobile ? 2.85 : 3.45;
+    const photoMeshes = [];
+
+    const ringPts = [];
+    for (let i = 0; i <= 100; i++) {
+      const a = (i / 100) * Math.PI * 2;
+      ringPts.push(new THREE.Vector3(Math.cos(a) * radiusX, 0, Math.sin(a) * radiusZ));
+    }
+    orbitPivot.add(new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(ringPts),
+      new THREE.LineBasicMaterial({ color: 0x7cc4ff, transparent: true, opacity: 0.16 })
+    ));
+
+    const cardW = isMobile ? 1.28 : 1.48;
+    const cardH = cardW * 1.18;
+
+    PHOTOS.forEach((photo, idx) => {
+      const cardGroup = new THREE.Group();
+
+      const frame = new THREE.Mesh(
+        new THREE.PlaneGeometry(cardW, cardH),
+        new THREE.MeshBasicMaterial({
+          color: 0xeaf6ff,
+          transparent: true,
+          opacity: 0.92,
+          side: THREE.DoubleSide
+        })
+      );
+      cardGroup.add(frame);
+
+      const fallbackTex = makeFallbackTexture(photo.src);
+      const photoMat = new THREE.MeshBasicMaterial({
+        map: fallbackTex,
+        side: THREE.DoubleSide
+      });
+      const photoPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(cardW * 0.88, cardH * 0.74),
+        photoMat
+      );
+      photoPlane.position.set(0, cardH * 0.06, 0.015);
+      photoPlane.userData = { photo, index: idx };
+      cardGroup.add(photoPlane);
+
+      loader.load(
+        photo.src,
+        (tex) => {
+          tex.colorSpace = THREE.SRGBColorSpace;
+          photoMat.map = tex;
+          photoMat.needsUpdate = true;
+        },
+        undefined,
+        () => {}
+      );
+
+      const baseAngle = (idx / PHOTOS.length) * Math.PI * 2;
+      const yOffset = (idx % 2 === 0 ? 1 : -1) * 0.42;
+      orbitPivot.add(cardGroup);
+      photoMeshes.push({ group: cardGroup, baseAngle, yOffset });
+    });
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downPos = { x: 0, y: 0 };
+
+    const lightbox = document.getElementById('lightbox');
+    const lbImg = document.getElementById('lbImg');
+    const lbCaption = document.getElementById('lbCaption');
+    const lbClose = document.getElementById('lbClose');
+
+    function openLightbox(photo) {
+      lbImg.src = photo.src;
+      lbImg.alt = photo.caption;
+      lbCaption.textContent = photo.caption;
+      lightbox.classList.add('open');
+    }
+
+    lbClose.addEventListener('click', () => lightbox.classList.remove('open'));
+    lightbox.addEventListener('click', (e) => {
+      if (e.target === lightbox) lightbox.classList.remove('open');
+    });
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      downPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+      if (dist > 8) return;
+
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+
+      const targets = photoMeshes.map((m) => m.group.children[1]);
+      const hits = raycaster.intersectObjects(targets, false);
+      if (hits.length > 0 && hits[0].object.userData?.photo) {
+        openLightbox(hits[0].object.userData.photo);
+      }
+    });
+
+    const STORAGE_KEY = 'elbita_audio_state_v1';
+    const audio = document.getElementById('bgAudio');
+    const btn = document.getElementById('musicBtn');
+    const volSlider = document.getElementById('volumeSlider');
+    const volDown = document.getElementById('volDown');
+    const volUp = document.getElementById('volUp');
+    const volPct = document.getElementById('volPct');
+
+    const INITIAL_VOLUME = 0.10;
+    let targetVolume = INITIAL_VOLUME;
+    let playing = false;
+    let fadeTimer = null;
+    let pendingTime = 0;
+    let shouldResume = false;
+
+    function readState() {
+      try { return JSON.parse(sessionStorage.getItem(STORAGE_KEY) || 'null'); } catch { return null; }
+    }
+
+    function saveState(forcePlaying = null) {
+      try {
+        const isPlaying = forcePlaying !== null ? forcePlaying : (!audio.paused && playing);
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
+          playing: isPlaying,
+          time: audio.currentTime || pendingTime || 0,
+          volume: targetVolume,
+          updatedAt: Date.now()
+        }));
+      } catch {}
+    }
+
+    function setVolumePercent(pct, smooth = false) {
+      const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+      targetVolume = clamped / 100;
+      volSlider.value = String(clamped);
+      volPct.textContent = `${clamped}%`;
+
+      if (!playing) {
+        audio.volume = targetVolume;
+        saveState(false);
+        return;
+      }
+      if (!smooth) {
+        clearInterval(fadeTimer);
+        audio.volume = targetVolume;
+        saveState(true);
+        return;
+      }
+      clearInterval(fadeTimer);
+      const start = audio.volume;
+      const diff = targetVolume - start;
+      let current = 0;
+      fadeTimer = setInterval(() => {
+        current++;
+        const progress = Math.min(current / 24, 1);
+        audio.volume = Math.max(0, Math.min(1, start + diff * progress));
+        if (progress >= 1) clearInterval(fadeTimer);
+      }, 50);
+      saveState(true);
+    }
+
+    const saved = readState();
+    if (saved) {
+      if (typeof saved.volume === 'number') {
+        targetVolume = Math.max(0, Math.min(1, saved.volume));
+        const pct = Math.round(targetVolume * 100);
+        volSlider.value = String(pct);
+        volPct.textContent = `${pct}%`;
+        audio.volume = targetVolume;
+      }
+      if (typeof saved.time === 'number' && saved.time > 0) {
+        const elapsed = saved.playing && typeof saved.updatedAt === 'number'
+          ? Math.max(0, (Date.now() - saved.updatedAt) / 1000)
+          : 0;
+        pendingTime = saved.time + elapsed;
+      }
+      shouldResume = Boolean(saved.playing);
+    } else {
+      audio.volume = INITIAL_VOLUME;
+    }
+
+    function applySavedTimeAndResume() {
+      if (pendingTime > 0 && audio.duration) {
+        audio.currentTime = pendingTime % audio.duration;
+        pendingTime = 0;
+      }
+      if (shouldResume) {
+        shouldResume = false;
+        audio.play().then(() => {
+          playing = true;
+          btn.textContent = '❚❚ Pausar';
+          saveState(true);
+        }).catch(() => {
+          playing = false;
+          btn.textContent = '▶ Música';
+        });
+      }
+    }
+
+    audio.addEventListener('loadedmetadata', applySavedTimeAndResume, { once: true });
+    if (audio.readyState >= 1) applySavedTimeAndResume();
+
+    volSlider.addEventListener('input', () => setVolumePercent(Number(volSlider.value), false));
+    volDown.addEventListener('click', () => setVolumePercent(Number(volSlider.value) - 10, false));
+    volUp.addEventListener('click', () => setVolumePercent(Number(volSlider.value) + 10, false));
+
+    btn.addEventListener('click', async () => {
+      try {
+        if (!playing) {
+          audio.volume = Math.min(0.03, targetVolume);
+          await audio.play();
+          playing = true;
+          btn.textContent = '❚❚ Pausar';
+          setVolumePercent(targetVolume * 100, true);
+        } else {
+          playing = false;
+          btn.textContent = '▶ Música';
+          saveState(false);
+          audio.pause();
+        }
+      } catch {
+        btn.textContent = 'Falta .mp3';
+      }
+    });
+
+    audio.addEventListener('timeupdate', () => { if (playing && !audio.paused) saveState(true); });
+    window.addEventListener('pagehide', () => saveState(playing && !audio.paused));
+    document.getElementById('homeLink').addEventListener('click', () => saveState(playing && !audio.paused));
+    document.getElementById('letterLink').addEventListener('click', () => saveState(playing && !audio.paused));
+
+    window.addEventListener('resize', () => {
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      fitCamera();
+    });
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      heartGroup.scale.setScalar(1 + Math.sin(t * 3.1) * 0.035);
+      heartGroup.rotation.y = Math.sin(t * 0.45) * 0.55;
+      stars.rotation.y = t * 0.015;
+
+      for (const item of photoMeshes) {
+        const angle = item.baseAngle + t * 0.22;
+        item.group.position.set(
+          Math.cos(angle) * radiusX,
+          item.yOffset + Math.sin(t * 1.4 + item.baseAngle) * 0.14,
+          Math.sin(angle) * radiusZ
+        );
+        item.group.lookAt(camera.position);
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
